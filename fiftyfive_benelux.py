@@ -3,6 +3,7 @@ import logging
 from urllib3 import encode_multipart_formdata
 import requests
 import json
+from bs4 import BeautifulSoup
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ class FiftyFiveBenelux:
             _LOGGER.error("No charging sessions found, something went wrong.")
             return []
 
-        return sessions_data
+        return sessions_data[0]
 
     def get_session_details(self, recharge_spot_id) -> list[dict]:
         _LOGGER.info("Fetching session details for recharge station ID: %s", recharge_spot_id)
@@ -96,6 +97,17 @@ class FiftyFiveBenelux:
 
         self._send_get_request(GET_STOP_CHARGING_SESSION(recharge_spot_id))
 
+    def get_charging_cards(self) -> list[str]:
+        _LOGGER.info("Fetching charging cards")
+
+        url = self.host_uri + "Cards/List"
+        response = requests.get(url, cookies=self.cookies)
+        if not response.text:
+            _LOGGER.error("No session details found, something went wrong.")
+            return []
+
+        return _parse_charging_cards(response.text)
+
     def is_active_charging_session(self, recharge_spot_id) -> bool:
         _LOGGER.info("Checking if charging session is active for recharge station ID: %s", recharge_spot_id)
 
@@ -117,3 +129,11 @@ class FiftyFiveBenelux:
         if not history:
             return False
         return True
+
+def _parse_charging_cards(html) -> list[str]:
+    cards = []
+    soup = BeautifulSoup(html)
+    cards_html = soup.find_all(lambda tag: tag.has_attr("title") and tag["title"]=="RFID")
+    for tag in cards_html:
+        cards.append(tag.parent.text.strip())
+    return cards
