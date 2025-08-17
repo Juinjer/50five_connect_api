@@ -1,3 +1,10 @@
+COUNTRY_URL = {
+    "BE": "https://50five-sbelux.evc-net.com/",
+    "DE": "https://50five-sde.evc-net.com/",
+    "NL": "https://50five-snl.evc-net.com/",
+    "LUX": "https://50five-sbelux.evc-net.com/"
+}
+
 CHARGING_HISTORY = {
     "0": {
         "handler": "\\LMS\\EV\\AsyncServices\\DashboardAsyncService",

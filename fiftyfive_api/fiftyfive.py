@@ -1,4 +1,4 @@
-from const import *
+from fiftyfive_api.const import *
 import logging
 from urllib3 import encode_multipart_formdata
 import requests
@@ -9,15 +9,18 @@ _LOGGER = logging.getLogger(__name__)
 
 class FiftyFiveBenelux:
 
-    def __init__(self):
-        self.host_uri = "https://50five-sbelux.evc-net.com/"
+    def __init__(self, country:str):
+        if country not in COUNTRY_URL.keys():
+            _LOGGER.error("Country code %s is currently not supported", country)
+            raise ValueError("Country code %s is currently not supported", country)
+        self.host_uri = COUNTRY_URL[country]
         self.api_uri = self.host_uri + "api/ajax"
 
     @property
     def charging_stations(self):
         return self._charging_stations
 
-    def login(self, username, password):
+    def login(self, username:str, password: str):
         _LOGGER.debug("Logging in with username: %s", username)
 
         data = {
@@ -32,10 +35,10 @@ class FiftyFiveBenelux:
         self.cookies = response.cookies
 
 
-    def _send_get_request(self, request_data) -> str:
+    def _send_get_request(self, request_data: str) -> str:
         _LOGGER.debug("Sending request: %s", request_data)
-        charging_history_uri = self.api_uri
 
+        charging_history_uri = self.api_uri
         params = {
             "requests": json.dumps(request_data)
         }
@@ -43,10 +46,10 @@ class FiftyFiveBenelux:
         response = requests.get(charging_history_uri, params=params, cookies=self.cookies)
         return response.text
 
-    def _send_post_request(self, request_data) -> str:
+    def _send_post_request(self, request_data: str) -> str:
         _LOGGER.debug("Sending request: %s", request_data)
-        charging_history_uri = self.api_uri
 
+        charging_history_uri = self.api_uri
         data = {
             "requests": json.dumps(request_data)
         }
@@ -76,7 +79,7 @@ class FiftyFiveBenelux:
 
         return sessions_data[0]
 
-    def get_session_details(self, recharge_spot_id) -> list[dict]:
+    def get_session_details(self, recharge_spot_id: str) -> list[dict]:
         _LOGGER.info("Fetching session details for recharge station ID: %s", recharge_spot_id)
 
         session = self._send_get_request(GET_SESSION_DETAILS(recharge_spot_id))
@@ -87,12 +90,12 @@ class FiftyFiveBenelux:
 
         return session_data[0]
 
-    def start_charging_session(self, recharge_spot_id, rfid) -> None:
+    def start_charging_session(self, recharge_spot_id: str, rfid:str) -> None:
         _LOGGER.info("Starting charging session for recharge station ID: %s, with RFID: %s", recharge_spot_id, rfid)
 
         self._send_get_request(GET_START_CHARGING_SESSION(recharge_spot_id, rfid))
 
-    def stop_charging_session(self, recharge_spot_id) -> None:
+    def stop_charging_session(self, recharge_spot_id: str) -> None:
         _LOGGER.info("Stopping charging session for recharge station ID: %s", recharge_spot_id)
 
         self._send_get_request(GET_STOP_CHARGING_SESSION(recharge_spot_id))
@@ -108,7 +111,11 @@ class FiftyFiveBenelux:
 
         return _parse_charging_cards(response.text)
 
-    def is_active_charging_session(self, recharge_spot_id) -> bool:
+    def is_active_charging_session(self, recharge_spot_id: str) -> bool:
+        """
+        This needs a few seconds after starting a charging session
+        """
+
         _LOGGER.info("Checking if charging session is active for recharge station ID: %s", recharge_spot_id)
 
         session = self._send_get_request(GET_SESSION_DETAILS(recharge_spot_id))
@@ -132,8 +139,11 @@ class FiftyFiveBenelux:
 
 def _parse_charging_cards(html) -> list[str]:
     cards = []
-    soup = BeautifulSoup(html)
+    soup = BeautifulSoup(html, "html.parser")
     cards_html = soup.find_all(lambda tag: tag.has_attr("title") and tag["title"]=="RFID")
+    if not cards_html:
+        _LOGGER.error("No cards found")
+        return []
     for tag in cards_html:
         cards.append(tag.parent.text.strip())
     return cards
