@@ -27,19 +27,18 @@ This functionality is working for BE on a peblar model charger:
 
 or
 ```
-# example for starting a charging session
-from fiftyfive_benelux import FiftyFiveBenelux
-import os
-
-login = os.getenv("login")
+username = os.getenv("login")
 password = os.getenv("password")
-
-fiftyfive = FiftyFiveBenelux("BE")
-fiftyfive.login(login, password)
-
-card = fiftyfive.get_charging_cards()
+fiftyfive = FiftyFive("BE", username, password)
+fiftyfive.check_token()
+card = fiftyfive.get_charging_cards()[0]
 id = fiftyfive.get_charging_sessions()[0]["IDX"]
+print(card, id)
+print(fiftyfive.get_charger_details(id))
 fiftyfive.start_charging_session(id,card)
+time.sleep(30)
+
+print(fiftyfive.get_charger_details(id))
 ```
 
 #### Stopping a charging session
@@ -47,15 +46,11 @@ fiftyfive.start_charging_session(id,card)
 
 or
 ```
-# example for stopping a charging session
-from fiftyfive_api.fiftyfive import FiftyFiveBenelux
-import os
-
-login = os.getenv("login")
+username = os.getenv("login")
 password = os.getenv("password")
 
-fiftyfive = FiftyFiveBenelux("BE")
-fiftyfive.login(login, password)
+fiftyfive = FiftyFive("BE", username, password)
+fiftyfive.login(username, password)
 
 id = fiftyfive.get_charging_sessions()[0]["IDX"]
 active = fiftyfive.is_active_charging_session(id)

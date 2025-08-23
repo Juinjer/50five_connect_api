@@ -1,1 +1,1 @@
-from .fiftyfive import FiftyFiveBenelux
+from .fiftyfive import FiftyFive

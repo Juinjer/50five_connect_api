@@ -5,6 +5,17 @@ COUNTRY_URL = {
     "LUX": "https://50five-sbelux.evc-net.com/"
 }
 
+CHARGER_STATES = {
+    "0": "available",
+    "400": "reserved",
+    "10000": "occupied",
+    "20000": "blocked",
+    "50000": "occupied_full",
+    "4000002f00000000": "faulty",
+    "3000000000000000": "no-communication"
+}
+
+
 CHARGING_HISTORY = {
     "0": {
         "handler": "\\LMS\\EV\\AsyncServices\\DashboardAsyncService",
@@ -77,6 +88,18 @@ GET_STOP_CHARGING_SESSION = lambda recharge_spot_id: {
             "rechargeSpotId": f"{recharge_spot_id}",
             "clickedButtonId": 0,
             "channel": "1"
+        }
+    }
+}
+
+GET_REFRESH_STATUS = lambda recharge_spot_id: {
+    "0": {
+        "handler": "\\LMS\\EV\\AsyncServices\\RechargeSpotsAsyncService",
+        "method": "action",
+        "params": {
+            "action": "GetStatus",
+            "rechargeSpotId": {recharge_spot_id},
+            "clickedButtonId": 1
         }
     }
 }

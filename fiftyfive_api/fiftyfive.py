@@ -4,21 +4,35 @@ from urllib3 import encode_multipart_formdata
 import requests
 import json
 from bs4 import BeautifulSoup
+import datetime as dt
 
 _LOGGER = logging.getLogger(__name__)
 
-class FiftyFiveBenelux:
+class FiftyFive:
 
-    def __init__(self, country:str):
+    def __init__(
+            self, 
+            country: str,
+            username: str,
+            password: str
+            ):
         if country not in COUNTRY_URL.keys():
             _LOGGER.error("Country code %s is currently not supported", country)
             raise ValueError("Country code %s is currently not supported", country)
+
         self.host_uri = COUNTRY_URL[country]
         self.api_uri = self.host_uri + "api/ajax"
+        self.token_valid = dt.datetime.min
+        self.username: str = username
+        self.password: str = password
+        self.cookies = None
+    
+    def check_token(self) -> bool:
+        if self.cookies == None or self.token_valid <= dt.datetime.now():
+            self.login(self.username, self.password)
+            return True
+        return False
 
-    @property
-    def charging_stations(self):
-        return self._charging_stations
 
     def login(self, username:str, password: str):
         _LOGGER.debug("Logging in with username: %s", username)
@@ -32,7 +46,9 @@ class FiftyFiveBenelux:
 
         login_uri = self.host_uri + "Login/Login"
         response = requests.post(login_uri, headers={"Content-Type": header}, data=body, allow_redirects=False)
+        expires = dt.datetime.strptime(response.headers["expires"], '%a, %d %b %Y %H:%M:%S %Z')
         self.cookies = response.cookies
+        self.token_valid = expires
 
 
     def _send_get_request(self, request_data: str) -> str:
@@ -111,6 +127,16 @@ class FiftyFiveBenelux:
 
         return _parse_charging_cards(response.text)
 
+    def get_charger_details(self, recharge_spot_id: str):
+        _LOGGER.debug("Getting charger state")
+        session = self._send_get_request(GET_SESSION_DETAILS(recharge_spot_id))
+        session_data = json.loads(session)
+        if not session_data:
+            _LOGGER.error("No session details found, something went wrong.")
+            return False
+
+        return session_data[0][0]
+
     def is_active_charging_session(self, recharge_spot_id: str) -> bool:
         """
         This needs a few seconds after starting a charging session
@@ -118,16 +144,15 @@ class FiftyFiveBenelux:
 
         _LOGGER.info("Checking if charging session is active for recharge station ID: %s", recharge_spot_id)
 
-        session = self._send_get_request(GET_SESSION_DETAILS(recharge_spot_id))
-        session_data = json.loads(session)
-        if not session_data:
-            _LOGGER.error("No session details found, something went wrong.")
-            return False
+        charging_state = self.get_charger_details(recharge_spot_id)["STATUS"]
+        
+        if CHARGER_STATES[charging_state] == "occupied" or "occupied_full":
+            return True
+        return False
 
-        charging_details = session_data[0][0]
-        if charging_details["STATUS"] == "0":
-            return False
-        return True
+    def get_refresh_status(self, recharge_spot_id: str):
+        _LOGGER.debug("Refresh charge state")
+        self._send_get_request(GET_SESSION_DETAILS(recharge_spot_id))
 
     def is_logged_in(self) -> bool:
         _LOGGER.info("Checking if user is logged in")

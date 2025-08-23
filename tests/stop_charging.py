@@ -1,12 +1,12 @@
 # example for stopping a charging session
-from fiftyfive_api.fiftyfive import FiftyFiveBenelux
+from fiftyfive_api.fiftyfive import FiftyFive
 import os
 
-login = os.getenv("login")
+username = os.getenv("login")
 password = os.getenv("password")
 
-fiftyfive = FiftyFiveBenelux("BE")
-fiftyfive.login(login, password)
+fiftyfive = FiftyFive("BE", username, password)
+fiftyfive.login(username, password)
 
 id = fiftyfive.get_charging_sessions()[0]["IDX"]
 active = fiftyfive.is_active_charging_session(id)
